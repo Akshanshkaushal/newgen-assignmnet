@@ -1,0 +1,38 @@
+services:
+  api:
+    build: .
+    command: uvicorn assignment2.main:app --host 0.0.0.0 --port 8000
+    environment:
+      PYTHONPATH: /app/src
+      DATA_DIR: /app/data
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  worker:
+    build: .
+    command: celery -A assignment2.celery_worker.celery_app worker --loglevel=INFO --concurrency=1
+    environment:
+      PYTHONPATH: /app/src
+      DATA_DIR: /app/data
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      - ./data:/app/data
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
